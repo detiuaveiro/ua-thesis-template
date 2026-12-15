@@ -72,15 +72,14 @@ jobs:
             --title "Thesis PDF (latest)" \
             --notes "PDF built from commit $GITHUB_SHA"
 
-      - name: Comment on pull request
+      - name: Prepare pull request comment
         if: always() && github.event_name == 'pull_request'
-        continue-on-error: true
         env:
-          GH_TOKEN: ${{ github.token }}
           BUILD: ${{ steps.build.outcome }}
           DIFF: ${{ steps.diff.outcome }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
+          mkdir -p pr-comment
           {
             echo "### Thesis PDF build"
             if [ "$BUILD" = success ]; then
@@ -105,5 +104,12 @@ jobs:
               echo
               echo "Could not compute the PDF diff. See the [run logs]($RUN_URL)."
             fi
-          } > comment.md
-          gh pr comment "${{ github.event.pull_request.number }}" --body-file comment.md --edit-last --create-if-none
+          } > pr-comment/comment.md
+          echo "${{ github.event.pull_request.number }}" > pr-comment/number
+
+      - name: Upload PR comment artifact
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr-comment
+          path: pr-comment
