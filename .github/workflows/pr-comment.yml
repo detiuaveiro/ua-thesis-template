@@ -1,0 +1,32 @@
+name: PR Comment
+
+# Runs in the base repo context so it can comment on PRs from forks.
+# It only handles the comment artifact and never runs PR code.
+on:
+  workflow_run:
+    workflows: ["Build PDF"]
+    types: [completed]
+
+permissions:
+  pull-requests: write
+  actions: read
+
+jobs:
+  comment:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pr-comment
+          path: pr-comment
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+
+      - name: Comment on pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          number=$(tr -dc '0-9' < pr-comment/number)
+          gh pr comment "$number" --body-file pr-comment/comment.md --edit-last --create-if-none
